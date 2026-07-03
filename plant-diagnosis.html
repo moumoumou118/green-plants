@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>緑の居場所 | 観葉植物診断</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        cream:    '#F9F6F0',
+        parchment:'#FFFEFB',
+        charcoal: '#4A4A4A',
+        mist:     '#7C7670',
+        linen:    '#C9BFAE',
+        sage:     '#8A9A7E',
+        'sage-d': '#6E7F62',
+        'sage-l': '#E4E7DC',
+        bark:     '#B5A08A',
+      },
+      fontFamily: {
+        mincho: ['"Shippori Mincho"','serif'],
+        gothic: ['"Zen Maru Gothic"','sans-serif'],
+      },
+      boxShadow: {
+        'soft':  '0 4px 24px rgba(110,127,98,.12), 0 1px 4px rgba(110,127,98,.08)',
+        'card':  '0 8px 40px rgba(74,74,74,.10), 0 2px 8px rgba(74,74,74,.06)',
+        'card-lg':'0 20px 60px rgba(74,74,74,.14), 0 4px 16px rgba(74,74,74,.08)',
+        'btn':   '0 4px 16px rgba(110,127,98,.28)',
+        'inner-soft':'inset 0 1px 3px rgba(181,160,138,.18)',
+      },
+      keyframes: {
+        'fade-up':    {from:{opacity:'0',transform:'translateY(12px)'},to:{opacity:'1',transform:'translateY(0)'}},
+        'fade-out':   {from:{opacity:'1'},to:{opacity:'0'}},
+        'draw-stroke':{to:{strokeDashoffset:'0'}},
+        'leaf-sway':  {'0%,100%':{transform:'rotate(-3deg) scale(1)'},'50%':{transform:'rotate(3deg) scale(1.06)'}},
+        'pulse-dot':  {'0%,100%':{opacity:'0.3',transform:'scale(.85)'},'50%':{opacity:'1',transform:'scale(1)'}},
+        'card-in':    {from:{opacity:'0',transform:'scale(.96) translateY(10px)'},to:{opacity:'1',transform:'scale(1) translateY(0)'}},
+        'shimmer':    {from:{backgroundPosition:'-200% 0'},to:{backgroundPosition:'200% 0'}},
+        'progress-fill':{from:{width:'0%'},to:{}},
+      },
+      animation: {
+        'fade-up':   'fade-up .55s cubic-bezier(.22,1,.36,1) forwards',
+        'fade-out':  'fade-out .3s ease forwards',
+        'leaf-sway': 'leaf-sway 2.6s ease-in-out infinite',
+        'pulse-dot': 'pulse-dot 1.2s ease-in-out infinite',
+        'card-in':   'card-in .65s cubic-bezier(.22,1,.36,1) forwards',
+      },
+    }
+  }
+}
+</script>
+<style>
+  :root { --vh:1vh; }
+  *  { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body {
+    margin:0; padding:0; height:100%;
+    font-family:'"Zen Maru Gothic"',sans-serif;
+    background:#F9F6F0;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+  }
+  .font-gothic { font-family:'Zen Maru Gothic',sans-serif; }
+  .font-mincho  { font-family:'Shippori Mincho',serif; }
+
+  /* Screen base */
+  .screen {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    padding:clamp(.8rem,3.5vh,2rem) clamp(1rem,6vw,2.5rem);
+    text-align:center;
+    opacity:0; pointer-events:none;
+    transition:opacity .05s;
+  }
+  .screen.active { opacity:1; pointer-events:all; animation:fade-up .55s cubic-bezier(.22,1,.36,1) forwards; }
+  .screen.leaving { animation:fade-out .3s ease forwards; pointer-events:none; }
+  @keyframes fade-up  { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fade-out { from{opacity:1} to{opacity:0} }
+
+  /* Leaf draw animation */
+  .leaf-draw { stroke-dasharray:600; stroke-dashoffset:600; animation:draw 2.4s ease forwards; }
+  .leaf-draw-2 { stroke-dasharray:600; stroke-dashoffset:600; animation:draw 2.4s ease .3s forwards; }
+  .leaf-draw-3 { stroke-dasharray:200; stroke-dashoffset:200; animation:draw 1.8s ease .8s forwards; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+
+  /* Progress bar */
+  .progress-track { background:rgba(201,191,174,.35); }
+  .progress-fill  { transition:width .5s cubic-bezier(.4,0,.2,1); background:linear-gradient(90deg,#8A9A7E,#6E7F62); }
+
+  /* Option button */
+  .opt-btn {
+    position:relative; overflow:hidden;
+    background:rgba(255,254,251,.7);
+    border:1.5px solid #C9BFAE;
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+    border-radius:16px;
+    transition:all .22s cubic-bezier(.4,0,.2,1);
+    box-shadow:0 2px 8px rgba(74,74,74,.06);
+  }
+  .opt-btn:hover { border-color:#8A9A7E; background:rgba(228,231,220,.5); box-shadow:0 4px 16px rgba(110,127,98,.14); transform:translateY(-1px); }
+  .opt-btn.selected { border-color:#6E7F62; background:linear-gradient(135deg,rgba(138,154,126,.22),rgba(110,127,98,.14)); box-shadow:0 4px 20px rgba(110,127,98,.22); transform:scale(.98); }
+  .opt-btn::after { content:''; position:absolute; inset:0; background:radial-gradient(circle at center,rgba(110,127,98,.18) 0%,transparent 70%); opacity:0; transition:opacity .3s; }
+  .opt-btn.selected::after { opacity:1; }
+
+  /* CTA button */
+  .btn-cta {
+    background:linear-gradient(135deg,#6E7F62,#5a6b50);
+    color:#FFFEFB;
+    border:none; border-radius:999px;
+    box-shadow:0 4px 20px rgba(110,127,98,.32), 0 1px 3px rgba(110,127,98,.2);
+    transition:all .25s cubic-bezier(.4,0,.2,1);
+    position:relative; overflow:hidden;
+  }
+  .btn-cta::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,.12),transparent); }
+  .btn-cta:hover  { transform:translateY(-2px) scale(1.02); box-shadow:0 8px 28px rgba(110,127,98,.4); background:linear-gradient(135deg,#7a8d6d,#6E7F62); }
+  .btn-cta:active { transform:scale(.97); }
+
+  /* Small buttons */
+  .btn-small {
+    background:rgba(255,254,251,.85);
+    border:1.4px solid #C9BFAE;
+    border-radius:999px;
+    backdrop-filter:blur(6px);
+    box-shadow:0 2px 10px rgba(74,74,74,.08);
+    transition:all .2s ease;
+    color:#6E7F62;
+  }
+  .btn-small:hover { background:#E4E7DC; border-color:#8A9A7E; transform:translateY(-1px); box-shadow:0 4px 14px rgba(110,127,98,.15); }
+
+  /* Result card */
+  .result-card {
+    background:linear-gradient(160deg,#FFFEFB 60%,#F5F2EA);
+    border-radius:24px;
+    box-shadow:0 20px 60px rgba(74,74,74,.13), 0 4px 16px rgba(74,74,74,.07);
+    border:1px solid rgba(201,191,174,.4);
+    overflow:hidden;
+  }
+
+  /* Plant SVG illustration */
+  .plant-svg { fill:none; stroke:#6E7F62; stroke-linecap:round; stroke-linejoin:round; }
+  .plant-svg .thin   { stroke-width:1.2; }
+  .plant-svg .medium { stroke-width:1.6; }
+  .plant-svg .thick  { stroke-width:2.0; }
+  .plant-svg .fill-light { fill:rgba(138,154,126,.08); }
+  .plant-svg .fill-mid   { fill:rgba(138,154,126,.14); }
+
+  /* Loading dots */
+  .dot1{animation:pulse-dot 1.2s ease-in-out 0s infinite;}
+  .dot2{animation:pulse-dot 1.2s ease-in-out .2s infinite;}
+  .dot3{animation:pulse-dot 1.2s ease-in-out .4s infinite;}
+  @keyframes pulse-dot{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+
+  /* Poem */
+  .poem-p { margin:0 0 .7em 0; line-height:1.75; }
+  .poem-p:last-child { margin-bottom:0; }
+  .nb { white-space:nowrap; }
+
+  /* Star filled/empty */
+  .star-on  { color:#8A9A7E; }
+  .star-off { color:#C9BFAE; }
+
+  @keyframes card-in { from{opacity:0;transform:scale(.95) translateY(12px)} to{opacity:1;transform:scale(1) translateY(0)} }
+  .card-animate { animation:card-in .65s cubic-bezier(.22,1,.36,1) forwards; }
+</style>
+</head>
+<body class="bg-cream font-gothic text-charcoal overflow-hidden">
+
+<div id="app" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;">
+
+  <!-- ① Start -->
+  <section id="screen-start" class="screen active">
+    <div style="width:clamp(68px,14vh,108px);height:clamp(68px,14vh,108px);margin-bottom:clamp(.5rem,1.8vh,1rem);color:#6E7F62;">
+      <svg viewBox="0 0 110 110" fill="none" style="width:100%;height:100%;">
+        <path class="leaf-draw" stroke="#6E7F62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          d="M38 95 L38 70 Q36 48 58 40 Q48 62 53 74 Q32 72 38 95 Z"/>
+        <path class="leaf-draw-2" stroke="#6E7F62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          d="M58 95 L58 54 Q58 30 84 22 Q70 46 73 62 Q52 56 58 95 Z"/>
+        <path class="leaf-draw-3" stroke="#6E7F62" stroke-width="1.8" stroke-linecap="round"
+          d="M26 95 L88 95 Q91 95 91 92 L91 90 Q91 87 88 87 L26 87 Q23 87 23 90 L23 92 Q23 95 26 95 Z"/>
+      </svg>
+    </div>
+
+    <div class="poem-p font-gothic" style="font-size:clamp(.72rem,2vh,.92rem);color:#4A4A4A;margin-bottom:clamp(.7rem,2.2vh,1.2rem);">
+      <p class="poem-p"><span class="nb">深呼吸、</span> <span class="nb">ひとつ。</span></p>
+      <p class="poem-p"><span class="nb">今の</span> <span class="nb">あなたに</span> <span class="nb">寄り添う、</span> <span class="nb">緑の居場所。</span></p>
+      <p class="poem-p"><span class="nb">毎日、ちょっと</span> <span class="nb">がんばりすぎて</span> <span class="nb">いませんか。</span></p>
+      <p class="poem-p"><span class="nb">10の質問から、</span> <span class="nb">あなたの心と</span> <span class="nb">お部屋の光に</span> <span class="nb">ぴったりな</span> <span class="nb">観葉植物を</span> <span class="nb">みつけます。</span></p>
+    </div>
+
+    <button id="btn-start" class="btn-cta font-gothic"
+      style="font-size:clamp(.85rem,2vh,1rem);letter-spacing:.06em;padding:clamp(.65rem,1.8vh,.9rem) clamp(1.8rem,5vw,2.4rem);">
+      診断をはじめる
+    </button>
+  </section>
+
+  <!-- ② Quiz -->
+  <section id="screen-quiz" class="screen" style="justify-content:flex-start;padding-top:clamp(2.8rem,8vh,5rem);">
+    <!-- progress -->
+    <div style="position:absolute;top:clamp(.9rem,3vh,1.6rem);left:50%;transform:translateX(-50%);width:min(76vw,340px);">
+      <div class="progress-track" style="height:3px;border-radius:999px;overflow:hidden;">
+        <div class="progress-fill" id="progressBar" style="height:100%;width:0%;border-radius:999px;"></div>
+      </div>
+      <div id="qNumDots" style="display:flex;justify-content:center;gap:4px;margin-top:6px;"></div>
+    </div>
+
+    <div style="width:min(88vw,420px);display:flex;flex-direction:column;align-items:center;gap:clamp(.7rem,2.2vh,1.3rem);">
+      <p id="qNum" class="font-mincho" style="font-size:clamp(.62rem,1.6vh,.76rem);letter-spacing:.16em;color:#6E7F62;margin:0;"></p>
+      <h2 id="qText" class="font-gothic" style="font-size:clamp(.9rem,2.4vh,1.12rem);line-height:1.65;font-weight:500;margin:0;color:#3D3935;"></h2>
+      <div id="optionsWrap" style="width:100%;display:flex;flex-direction:column;gap:clamp(.65rem,1.9vh,.95rem);"></div>
+    </div>
+  </section>
+
+  <!-- ③ Loading -->
+  <section id="screen-loading" class="screen">
+    <div style="width:clamp(52px,11vh,78px);height:clamp(52px,11vh,78px);color:#6E7F62;margin-bottom:clamp(.8rem,2.4vh,1.3rem);"
+         class="animate-[leaf-sway_2.6s_ease-in-out_infinite]">
+      <svg viewBox="0 0 100 100" fill="none" style="width:100%;height:100%;">
+        <path d="M50 90 C28 90 18 70 24 46 C28 30 40 18 50 10 C60 18 72 30 76 46 C82 70 72 90 50 90Z"
+              stroke="#6E7F62" stroke-width="2.2"/>
+        <path d="M50 90 L50 22" stroke="#6E7F62" stroke-width="1.6"/>
+        <path d="M50 58 Q36 50 32 38" stroke="#6E7F62" stroke-width="1.2"/>
+        <path d="M50 70 Q64 62 68 50" stroke="#6E7F62" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <p class="font-gothic" style="font-size:clamp(.78rem,1.9vh,.92rem);line-height:1.8;letter-spacing:.04em;color:#7C7670;margin:0 0 1rem 0;">
+      あなたにぴったりの<br>植物を植え替え中…
+    </p>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <div class="dot1" style="width:7px;height:7px;border-radius:50%;background:#8A9A7E;"></div>
+      <div class="dot2" style="width:7px;height:7px;border-radius:50%;background:#8A9A7E;"></div>
+      <div class="dot3" style="width:7px;height:7px;border-radius:50%;background:#8A9A7E;"></div>
+    </div>
+  </section>
+
+  <!-- ④ Result -->
+  <section id="screen-result" class="screen">
+    <div id="resultCard" class="result-card card-animate"
+         style="width:min(78vw,62vh,350px);aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:clamp(.8rem,3.2%,1.4rem) clamp(.9rem,4%,1.5rem) clamp(.7rem,2.8%,1.2rem);gap:0;">
+      <!-- illustration area -->
+      <div id="plantIllustration" style="flex:0 0 auto;width:100%;display:flex;align-items:center;justify-content:center;height:clamp(70px,28%,120px);">
+      </div>
+      <!-- divider -->
+      <div style="width:40px;height:1px;background:linear-gradient(90deg,transparent,#C9BFAE,transparent);margin:.3em 0 .5em;"></div>
+      <!-- content -->
+      <p class="font-mincho" style="font-size:clamp(.5rem,1.7%,.62rem);letter-spacing:.2em;color:#8A9A7E;margin:0 0 .2em;">YOUR PLANT</p>
+      <h2 id="plantName" class="font-mincho" style="font-size:clamp(1.1rem,5.5%,1.5rem);font-weight:600;color:#3D3935;margin:0 0 .25em;"></h2>
+      <p id="plantStars" style="font-size:clamp(.8rem,3.2%,.95rem);letter-spacing:.2em;margin:0 0 .4em;"></p>
+      <p id="plantMessage" class="font-gothic" style="font-size:clamp(.58rem,2.3%,.72rem);line-height:1.65;color:#4A4A4A;margin:0 0 .55em;flex:1;overflow:hidden;"></p>
+      <!-- pot -->
+      <div style="width:100%;border-top:1px solid rgba(201,191,174,.45);padding-top:.45em;">
+        <p class="font-mincho" style="font-size:clamp(.5rem,1.7%,.6rem);letter-spacing:.14em;color:#6E7F62;margin:0 0 .2em;">相性のいい鉢</p>
+        <p id="potDesc" class="font-gothic" style="font-size:clamp(.55rem,2%,.68rem);line-height:1.5;color:#7C7670;margin:0;"></p>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:clamp(.5rem,2vw,.85rem);margin-top:clamp(.7rem,2.2vh,1.1rem);">
+      <button id="btn-save"  class="btn-small font-gothic" style="font-size:clamp(.64rem,1.5vh,.76rem);padding:.52em 1.1em;">画像を保存する</button>
+      <button id="btn-share" class="btn-small font-gothic" style="font-size:clamp(.64rem,1.5vh,.76rem);padding:.52em 1.1em;">Xでシェアする</button>
+      <button id="btn-retry" class="btn-small font-gothic" style="font-size:clamp(.64rem,1.5vh,.76rem);padding:.52em 1.1em;">もう一度</button>
+    </div>
+  </section>
+
+</div><!-- #app -->
+
+<script>
+/* ======================== Plant SVG illustrations ======================== */
+const PLANT_SVG = {
+  /* 1. サボテン */
+  1:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <ellipse cx="50" cy="108" rx="22" ry="6" class="fill-light medium"/>
+    <rect x="40" y="98" width="20" height="8" rx="3" class="thick fill-light"/>
+    <path d="M50 95 L50 50" class="thick"/>
+    <path d="M50 72 Q32 70 28 58 Q28 50 34 50 Q40 50 40 58 L40 72" class="medium fill-light"/>
+    <path d="M50 62 Q68 60 72 48 Q72 40 66 40 Q60 40 60 48 L60 62" class="medium fill-light"/>
+    <ellipse cx="50" cy="50" rx="12" ry="14" class="thick fill-light"/>
+    <line x1="40" y1="55" x2="37" y2="53" class="thin"/><line x1="40" y1="62" x2="37" y2="62" class="thin"/>
+    <line x1="60" y1="55" x2="63" y2="53" class="thin"/><line x1="60" y1="62" x2="63" y2="62" class="thin"/>
+    <line x1="46" y1="38" x2="44" y2="35" class="thin"/><line x1="50" y1="37" x2="50" y2="34" class="thin"/><line x1="54" y1="38" x2="56" y2="35" class="thin"/>
+  </svg>`,
+
+  /* 2. ポトス */
+  2:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="36" y="96" width="28" height="18" rx="4" class="medium fill-light"/>
+    <line x1="50" y1="96" x2="50" y2="78" class="medium"/>
+    <path d="M50 78 Q40 68 28 72 Q22 74 24 82 Q26 88 36 84 Q44 80 50 78Z" class="medium fill-mid"/>
+    <line x1="50" y1="78" x2="37" y2="75" class="thin"/>
+    <path d="M50 78 Q60 66 74 68 Q80 70 78 78 Q76 84 66 82 Q58 78 50 78Z" class="medium fill-light"/>
+    <line x1="50" y1="78" x2="63" y2="73" class="thin"/>
+    <path d="M50 78 Q42 58 26 56 Q18 56 20 66 Q22 74 34 72 Q44 68 50 78Z" class="medium fill-light"/>
+    <line x1="50" y1="78" x2="35" y2="64" class="thin"/>
+    <path d="M50 78 Q62 56 78 52 Q86 50 86 60 Q86 68 74 68 Q62 68 50 78Z" class="medium fill-mid"/>
+    <line x1="50" y1="78" x2="65" y2="62" class="thin"/>
+  </svg>`,
+
+  /* 3. モンステラ */
+  3:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="36" y="100" width="28" height="16" rx="4" class="medium fill-light"/>
+    <line x1="50" y1="100" x2="50" y2="80" class="medium"/>
+    <path d="M50 80 Q30 72 18 56 Q14 44 22 36 Q30 28 42 32 Q54 36 58 50 Q62 62 54 70 L50 80Z" class="thick fill-light"/>
+    <line x1="50" y1="80" x2="36" y2="54" class="medium"/>
+    <path d="M36 54 Q28 54 26 48 Q26 42 32 40" class="thin"/>
+    <path d="M36 54 Q38 60 34 64" class="thin"/>
+    <ellipse cx="24" cy="44" rx="5" ry="4" class="medium fill-mid" style="fill:rgba(138,154,126,.18)"/>
+    <ellipse cx="32" cy="62" rx="4" ry="3" class="medium fill-mid" style="fill:rgba(138,154,126,.18)"/>
+    <path d="M50 80 Q56 72 60 60" class="thin"/>
+    <path d="M42 32 Q50 22 60 20 Q72 18 78 28 Q84 40 78 52 Q72 62 60 64 Q50 66 44 58" class="thick fill-light" style="fill:rgba(138,154,126,.08)"/>
+    <line x1="50" y1="22" x2="64" y2="42" class="thin"/>
+    <ellipse cx="68" cy="28" rx="4" ry="3" class="medium" style="fill:rgba(138,154,126,.18)"/>
+  </svg>`,
+
+  /* 4. パキポ */
+  4:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="34" y="100" width="32" height="16" rx="4" class="medium fill-light"/>
+    <path d="M44 100 Q38 86 36 72 Q34 56 38 46 Q42 38 50 36 Q58 38 62 46 Q66 56 64 72 Q62 86 56 100Z" class="thick fill-mid"/>
+    <line x1="50" y1="36" x2="50" y2="22" class="medium"/>
+    <path d="M50 26 Q38 20 32 26 Q28 32 34 36 Q40 38 50 36Z" class="medium fill-light"/>
+    <line x1="50" y1="28" x2="39" y2="30" class="thin"/>
+    <path d="M50 24 Q62 16 68 22 Q72 28 68 34 Q62 38 50 36Z" class="medium fill-mid"/>
+    <line x1="50" y1="26" x2="61" y2="28" class="thin"/>
+    <path d="M50 22 Q44 12 36 14 Q32 18 36 24 Q40 28 50 26Z" class="thin fill-light"/>
+    <path d="M50 20 Q58 10 66 12 Q70 16 66 22 Q62 26 50 24Z" class="thin fill-light"/>
+    <path d="M44 78 Q40 74 38 68" class="thin"/><path d="M56 78 Q60 74 62 68" class="thin"/>
+  </svg>`,
+
+  /* 5. アイビー */
+  5:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="36" y="98" width="28" height="18" rx="4" class="medium fill-light"/>
+    <path d="M50 98 Q48 84 42 74 Q36 64 26 60" class="medium"/>
+    <path d="M26 60 Q16 54 18 46 Q20 38 28 40 Q36 42 38 52 Q38 58 26 60Z" class="medium fill-mid"/>
+    <line x1="26" y1="60" x2="28" y2="50" class="thin"/>
+    <path d="M42 74 Q30 70 24 76 Q18 82 22 88 Q28 92 36 88 Q42 84 42 74Z" class="medium fill-light"/>
+    <line x1="42" y1="74" x2="30" y2="80" class="thin"/>
+    <path d="M50 98 Q52 82 60 72 Q66 62 78 58" class="medium"/>
+    <path d="M78 58 Q88 52 88 44 Q86 36 78 38 Q70 40 70 50 Q70 56 78 58Z" class="medium fill-mid"/>
+    <line x1="78" y1="58" x2="76" y2="48" class="thin"/>
+    <path d="M60 72 Q72 66 76 74 Q80 82 74 86 Q66 90 60 84 Q58 78 60 72Z" class="medium fill-light"/>
+    <line x1="60" y1="72" x2="68" y2="78" class="thin"/>
+    <path d="M50 98 Q50 78 50 60" class="thin"/>
+    <path d="M50 66 Q40 60 40 52 Q42 44 50 46 Q58 48 56 56 Q54 62 50 66Z" class="medium fill-light"/>
+    <line x1="50" y1="66" x2="50" y2="56" class="thin"/>
+  </svg>`,
+
+  /* 6. アジアンタム */
+  6:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="36" y="100" width="28" height="16" rx="4" class="medium fill-light"/>
+    <line x1="50" y1="100" x2="50" y2="84" class="medium"/>
+    <path d="M50 84 Q42 72 30 68" class="medium"/>
+    <path d="M30 68 Q24 64 24 68" class="thin"/>
+    <ellipse cx="26" cy="62" rx="5" ry="3.5" transform="rotate(-20,26,62)" class="medium fill-mid"/>
+    <ellipse cx="20" cy="68" rx="5" ry="3.5" transform="rotate(-30,20,68)" class="thin fill-light"/>
+    <ellipse cx="32" cy="58" rx="5" ry="3.5" transform="rotate(-10,32,58)" class="medium fill-light"/>
+    <ellipse cx="38" cy="72" rx="5" ry="3.5" transform="rotate(-25,38,72)" class="thin fill-light"/>
+    <path d="M50 84 Q58 70 72 64" class="medium"/>
+    <ellipse cx="74" cy="60" rx="5" ry="3.5" transform="rotate(20,74,60)" class="medium fill-mid"/>
+    <ellipse cx="80" cy="66" rx="5" ry="3.5" transform="rotate(30,80,66)" class="thin fill-light"/>
+    <ellipse cx="68" cy="56" rx="5" ry="3.5" transform="rotate(10,68,56)" class="medium fill-light"/>
+    <ellipse cx="62" cy="70" rx="5" ry="3.5" transform="rotate(25,62,70)" class="thin fill-light"/>
+    <path d="M50 84 L50 62" class="medium"/>
+    <ellipse cx="50" cy="58" rx="5" ry="3.5" class="medium fill-mid"/>
+    <ellipse cx="44" cy="52" rx="4" ry="3" transform="rotate(-15,44,52)" class="thin fill-light"/>
+    <ellipse cx="56" cy="52" rx="4" ry="3" transform="rotate(15,56,52)" class="thin fill-light"/>
+    <ellipse cx="50" cy="46" rx="4" ry="3" class="thin fill-light"/>
+  </svg>`,
+
+  /* 7. エバーフレッシュ */
+  7:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="36" y="100" width="28" height="16" rx="4" class="medium fill-light"/>
+    <line x1="50" y1="100" x2="50" y2="70" class="thick"/>
+    <path d="M50 70 Q38 64 26 58" class="medium"/>
+    <path d="M26 58 Q22 54 24 50 Q28 46 32 50 L38 58" class="thin"/>
+    <line x1="30" y1="54" x2="24" y2="52" class="thin"/><line x1="34" y1="58" x2="28" y2="58" class="thin"/>
+    <path d="M36 64 Q28 62 20 68 Q18 72 22 74 Q28 76 34 72 L36 64" class="thin fill-light"/>
+    <path d="M50 70 Q62 62 76 54" class="medium"/>
+    <path d="M76 54 Q80 50 78 46 Q74 42 70 46 L62 54" class="thin"/>
+    <line x1="72" y1="50" x2="78" y2="48" class="thin"/><line x1="68" y1="54" x2="74" y2="54" class="thin"/>
+    <path d="M64 62 Q72 60 80 66 Q82 70 78 72 Q72 74 66 70 L64 62" class="thin fill-light"/>
+    <path d="M50 84 Q38 78 28 76" class="medium"/>
+    <line x1="34" y1="78" x2="28" y2="76" class="thin"/><line x1="38" y1="82" x2="32" y2="82" class="thin"/>
+    <path d="M50 84 Q62 76 74 72" class="medium"/>
+    <line x1="66" y1="74" x2="72" y2="72" class="thin"/><line x1="62" y1="78" x2="68" y2="78" class="thin"/>
+    <path d="M50 70 L50 44" class="medium"/>
+    <path d="M50 52 Q40 48 34 40 Q32 34 36 30 Q42 28 46 36 L50 52" class="medium fill-light"/>
+    <path d="M50 52 Q60 46 68 38 Q70 32 66 28 Q60 26 56 34 L50 52" class="medium fill-mid"/>
+    <line x1="46" y1="40" x2="40" y2="36" class="thin"/><line x1="54" y1="40" x2="60" y2="36" class="thin"/>
+  </svg>`,
+
+  /* 8. ユッカ */
+  8:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="34" y="100" width="32" height="16" rx="4" class="medium fill-light"/>
+    <rect x="43" y="86" width="14" height="16" rx="3" class="thick fill-mid"/>
+    <path d="M50 86 Q44 70 34 56 Q30 48 34 44 Q38 40 44 46 Q50 54 50 86Z" class="medium fill-light"/>
+    <path d="M50 86 Q44 68 40 54 Q38 46 42 42 Q46 38 50 44 Q52 52 50 86Z" class="medium fill-mid"/>
+    <path d="M50 86 Q56 68 60 54 Q62 46 58 42 Q54 38 50 44 Q48 52 50 86Z" class="medium fill-light"/>
+    <path d="M50 86 Q56 70 66 56 Q70 48 66 44 Q62 40 56 46 Q50 54 50 86Z" class="medium fill-mid"/>
+    <path d="M50 86 Q42 74 28 68 Q22 66 22 60 Q24 54 30 56 Q38 60 50 86Z" class="thin fill-light"/>
+    <path d="M50 86 Q58 74 72 68 Q78 66 78 60 Q76 54 70 56 Q62 60 50 86Z" class="thin fill-light"/>
+  </svg>`,
+
+  /* 9. サンスベリア */
+  9:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="32" y="100" width="36" height="16" rx="4" class="medium fill-light"/>
+    <path d="M40 100 Q36 80 36 60 Q36 42 40 34 Q43 28 46 34 Q50 44 50 100Z" class="thick fill-mid"/>
+    <line x1="37" y1="72" x2="49" y2="70" class="thin"/><line x1="37" y1="62" x2="49" y2="60" class="thin"/>
+    <line x1="37" y1="82" x2="49" y2="80" class="thin"/><line x1="38" y1="52" x2="48" y2="50" class="thin"/>
+    <path d="M50 100 Q54 80 56 60 Q58 42 56 32 Q53 24 50 30 Q47 38 50 100Z" class="thick fill-light"/>
+    <line x1="51" y1="70" x2="55" y2="68" class="thin"/><line x1="51" y1="60" x2="55" y2="58" class="thin"/>
+    <line x1="51" y1="80" x2="55" y2="78" class="thin"/><line x1="51" y1="50" x2="55" y2="48" class="thin"/>
+    <path d="M60 100 Q64 82 66 64 Q68 46 64 36 Q61 28 58 34 Q55 44 60 100Z" class="thick fill-mid"/>
+    <line x1="61" y1="72" x2="65" y2="70" class="thin"/><line x1="61" y1="62" x2="65" y2="60" class="thin"/>
+    <line x1="61" y1="82" x2="65" y2="80" class="thin"/><line x1="61" y1="52" x2="65" y2="50" class="thin"/>
+  </svg>`,
+
+  /* 10. カラテア */
+  10:`<svg viewBox="0 0 100 120" class="plant-svg" style="height:100%;max-height:100px;">
+    <rect x="36" y="100" width="28" height="16" rx="4" class="medium fill-light"/>
+    <line x1="50" y1="100" x2="50" y2="84" class="medium"/>
+    <path d="M50 84 Q30 80 20 64 Q14 50 22 40 Q30 30 44 36 Q56 42 58 60 Q60 74 50 84Z" class="thick fill-mid"/>
+    <line x1="50" y1="84" x2="36" y2="60" class="medium"/>
+    <path d="M28 56 Q24 52 26 48" class="thin"/><path d="M34 48 Q30 44 32 40" class="thin"/>
+    <path d="M28 68 Q22 66 22 60" class="thin"/>
+    <path d="M50 84 Q70 76 78 60 Q84 46 76 36 Q68 26 56 32 Q44 38 42 56 Q40 70 50 84Z" class="thick fill-light"/>
+    <line x1="50" y1="84" x2="64" y2="58" class="medium"/>
+    <path d="M72 52 Q76 48 74 44" class="thin"/><path d="M66 44 Q70 40 68 36" class="thin"/>
+    <path d="M72 64 Q78 62 78 56" class="thin"/>
+    <path d="M50 84 Q50 72 50 56" class="thin"/>
+  </svg>`
+};
+
+/* ======================== Data ======================== */
+const QUESTIONS = [
+  {q:"スマホを見ていない時間も、頭の中で常に何かを考えて焦っていませんか？",
+   opts:[["a","常に何か考えていて休まらない"],["b","デジタルから離れてぼーっとできる"],["c","考えること自体に疲れてフリーズ気味"]]},
+  {q:"SNSやチャットで「常に誰かとつながっている状態」に疲れることはありますか？",
+   opts:[["a","たまにリセットしたくなる"],["b","自分のペースで心地よく使えている"],["c","疲れるのでアカウントを消すか放置中"]]},
+  {q:"おうちに帰ってきたとき、外での緊張感や他人の目がなかなか抜けないですか？",
+   opts:[["a","外の緊張感をそのまま引きずる"],["b","玄関をまたいだらすぐオフになる"],["c","疲れすぎてお風呂や着替えも後回しに"]]},
+  {q:"動画を倍速で見たり、何もしない「余白の時間」に罪悪感を抱くことは？",
+   opts:[["a","つい効率を求めて焦ってしまう"],["b","のんびりした時間をそのまま楽しめる"],["c","時間を無駄にしている自覚はあるが動けない"]]},
+  {q:"最近、「完璧でいなきゃ」「期待に応えなきゃ」と自分を追い込みがちですか？",
+   opts:[["a","弱音が吐けず、自分に厳しくしてしまう"],["b","「これくらいでいっか」と甘やかせている"],["c","がんばりたい気持ちはあるのに力が出ない"]]},
+  {q:"植物を置きたい場所の、日中の明るさはどれくらいですか？",
+   opts:[["a","直射日光や、しっかり光が入る"],["b","カーテン越しの光や、やや薄暗い"],["c","まだ置く場所を決めていない"]]},
+  {q:"そのお部屋の「風の通り」や「換気頻度」はいかがですか？",
+   opts:[["a","窓をよく開ける・風が動いている"],["b","密閉性が高く、あまり窓を開けない"],["c","季節や日によってバラバラでわからない"]]},
+  {q:"ぶっちゃけ、水やりのお世話はどれくらいできそうですか？",
+   opts:[["a","こまめに土をチェックしてあげたい"],["b","忙しいので、たまの放置を許してほしい"],["c","枯らさないか自分のマメさに自信がない"]]},
+  {q:"冬の間、そのお部屋の夜間から明け方の温度はどれくらいですか？",
+   opts:[["a","暖房の余熱などがあり、暖かい"],["b","窓際など、かなり冷え込む"],["c","冬になってみないとわからない"]]},
+  {q:"お部屋の中に、いたずらしそうなペットや小さな子どもはいますか？",
+   opts:[["a","ペットや小さな子どもがいる"],["b","自分（または大人）だけが暮らしている"],["c","今はいないが、今後はわからない"]]}
+];
+
+const PLANTS = {
+  1:{name:"サボテン",stars:3,message:"私は、サボテン。トゲを纏っているけれど、本当はとても気が長くて、のんびり屋です。水も光も、たくさんは求めません。今は何もできなくても、ただそこにいるだけで大丈夫。一緒に、ゆっくり根を張っていきましょう。",pot:"温かみのあるテラコッタ色の、丸みを帯びた無釉の素焼き鉢。"},
+  2:{name:"ポトス",stars:3,message:"私は、ポトス。どんな環境でも、たくましくつるを伸ばすことができます。今は何もできなくても、大丈夫。あなたの代わりに、私が部屋に小さな緑を増やしていきますから。",pot:"生成り色の麻ひもを編んだバスケットカバーに入れた、素朴な陶器鉢。"},
+  3:{name:"モンステラ",stars:2,message:"私は、モンステラ。大きな葉に、深い切れ込みを入れながら育ちます。頭の中がいっぱいで苦しいときは、私の葉のように、少しだけ隙間をつくってみてください。きっと、そこから風が通ります。",pot:"深みのあるオリーブグリーンの、マットな質感の陶器鉢。"},
+  4:{name:"パキポ",stars:2,message:"私は、パキポ。乾いた大地で、自分のペースでゆっくり太っていきます。あなたの心地よいバランス感覚は、そのままで大丈夫。たっぷりの光を浴びながら、一緒にのんびりいきましょう。",pot:"砂色のコンクリート素材で作られた、ミニマルな円柱形の鉢。"},
+  5:{name:"アイビー",stars:3,message:"私は、アイビー。薄暗い場所でも、静かに、しなやかに伸びていきます。外の緊張がなかなか抜けない夜も、私がそばで葉をそっと揺らしますから。安心して、肩の力を抜いてくださいね。",pot:"アンティーク調の、生成り色をした陶器のミルク缶風プランター。"},
+  6:{name:"アジアンタム",stars:1,message:"私は、アジアンタム。繊細な葉を持つ分、少し手間がかかります。でも、それはきっとあなたと似ているところ。霧吹きで少しずつ潤いを与えるように、自分自身にもやさしさを注いであげてください。",pot:"淡いブルーグレーの釉薬がかかった、繊細な質感の小ぶりな陶器鉢。"},
+  7:{name:"エバーフレッシュ",stars:2,message:"私は、エバーフレッシュ。夜になると、葉を静かに閉じて眠ります。がんばる時間と、休む時間。そのちょうどいいバランスを、私が隣でそっと教えてあげますね。",pot:"ウォルナットブラウンの木製プランターカバー。あたたかみのある木目が暮らしのリズムに寄り添います。"},
+  8:{name:"ユッカ",stars:3,message:"私は、ユッカ。乾燥にも、多少の放置にも負けない、まっすぐで頑丈な幹を持っています。忙しいあなたのペースに、ちゃんとついていけますから、安心して任せてくださいね。",pot:"グレーのファイバークレイ素材で作られた、シンプルな筒形の鉢。"},
+  9:{name:"サンスベリア",stars:3,message:"私は、サンスベリア。水やりを忘れても、しばらくじっと待っていられます。今は力が出なくても、何もできなくても、私はここでのんびり育っていきますから。どうか、自分を責めないでくださいね。",pot:"チャコールブラックの無骨な素焼き鉢。何も足さない暮らしによく似合います。"},
+  10:{name:"カラテア",stars:1,message:"私は、カラテア。明るさと、ちょっとしたお世話を必要とする、少し甘えん坊な植物です。でも葉をしっかり広げて、あなたの部屋を静かに彩ります。お互い、少しずつ労わり合っていきましょう。",pot:"温かみのあるテラコッタに、ペールピンクの釉薬をまとわせた、丸いフォルムの鉢。"}
+};
+
+/* ======================== State ======================== */
+let currentQ = 0;
+const answers = [];
+
+/* ======================== Screen transitions ======================== */
+function showScreen(id) {
+  const cur = document.querySelector('.screen.active');
+  const next = document.getElementById(id);
+  if (cur && cur !== next) {
+    cur.classList.add('leaving');
+    setTimeout(() => {
+      cur.classList.remove('active','leaving');
+      next.classList.add('active');
+    }, 320);
+  } else {
+    next.classList.add('active');
+  }
+}
+
+/* ======================== Quiz ======================== */
+function renderDots(current, total) {
+  const wrap = document.getElementById('qNumDots');
+  wrap.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    d.style.cssText = `width:${i===current?'18px':'6px'};height:6px;border-radius:999px;transition:all .35s ease;background:${i<current?'#8A9A7E':i===current?'#6E7F62':'#C9BFAE'};`;
+    wrap.appendChild(d);
+  }
+}
+
+function renderQuestion() {
+  const data = QUESTIONS[currentQ];
+  document.getElementById('qNum').textContent = 'Q' + (currentQ + 1) + ' / 10';
+  document.getElementById('qText').textContent = data.q;
+  document.getElementById('progressBar').style.width = (currentQ / 10 * 100) + '%';
+  renderDots(currentQ, 10);
+
+  const wrap = document.getElementById('optionsWrap');
+  wrap.innerHTML = '';
+  data.opts.forEach(([key, label], i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn font-gothic';
+    btn.style.cssText = `width:100%;padding:clamp(.9rem,2.6vh,1.2rem) clamp(.95rem,3vw,1.25rem);font-size:clamp(.86rem,2.2vh,1.02rem);line-height:1.45;text-align:left;opacity:0;animation:fade-up .4s cubic-bezier(.22,1,.36,1) ${i*0.07}s forwards;`;
+    btn.textContent = label;
+    btn.addEventListener('click', () => selectAnswer(key, btn));
+    wrap.appendChild(btn);
+  });
+}
+
+function selectAnswer(key, btn) {
+  document.querySelectorAll('.opt-btn').forEach(b => { b.disabled = true; b.style.pointerEvents = 'none'; });
+  btn.classList.add('selected');
+  answers.push(key);
+  setTimeout(() => {
+    currentQ++;
+    if (currentQ < QUESTIONS.length) {
+      renderQuestion();
+    } else {
+      document.getElementById('progressBar').style.width = '100%';
+      goToLoading();
+    }
+  }, 300);
+}
+
+/* ======================== Loading ======================== */
+function goToLoading() {
+  showScreen('screen-loading');
+  setTimeout(() => {
+    computeResult();
+    showScreen('screen-result');
+  }, 3000);
+}
+
+/* ======================== Result logic ======================== */
+function computeResult() {
+  const mental = answers.slice(0, 5);
+  const env    = answers.slice(5, 10);
+
+  const counts = {a:0,b:0,c:0};
+  mental.forEach(l => counts[l]++);
+  const maxC = Math.max(counts.a, counts.b, counts.c);
+  const tied = ['a','b','c'].filter(l => counts[l] === maxC);
+  let mentalType = tied[0];
+  if (tied.length > 1) { for (const l of mental) { if (tied.includes(l)) { mentalType = l; break; } } }
+
+  const pts = {a:2,b:1,c:0};
+  const envScore = env.reduce((s,l) => s + pts[l], 0);
+  const envLevel = envScore >= 8 ? 'high' : envScore >= 4 ? 'mid' : 'low';
+
+  const table = {'a-high':6,'a-mid':3,'a-low':5,'b-high':4,'b-mid':7,'b-low':8,'c-high':10,'c-mid':2};
+  let plantId;
+  if (mentalType === 'c' && envLevel === 'low') {
+    plantId = answers[9] === 'a' ? 1 : 9;
+  } else {
+    plantId = table[mentalType + '-' + envLevel];
+  }
+  renderResult(PLANTS[plantId], plantId);
+}
+
+function renderResult(plant, id) {
+  document.getElementById('plantName').textContent = plant.name;
+  document.getElementById('plantMessage').textContent = plant.message;
+  document.getElementById('potDesc').textContent = plant.pot;
+
+  const starsEl = document.getElementById('plantStars');
+  starsEl.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('span');
+    s.textContent = '★';
+    s.className = i < plant.stars ? 'star-on' : 'star-off';
+    starsEl.appendChild(s);
+  }
+
+  document.getElementById('plantIllustration').innerHTML = PLANT_SVG[id] || '';
+  window.__currentPlantName = plant.name;
+
+  // re-trigger card animation
+  const card = document.getElementById('resultCard');
+  card.style.animation = 'none';
+  void card.offsetWidth;
+  card.style.animation = '';
+}
+
+/* ======================== Actions ======================== */
+document.getElementById('btn-save').addEventListener('click', () => {
+  const card = document.getElementById('resultCard');
+  html2canvas(card, { backgroundColor:'#FFFEFB', scale: 2.5, useCORS: true }).then(canvas => {
+    const link = document.createElement('a');
+    link.download = 'my-plant-' + (window.__currentPlantName || 'result') + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+});
+
+document.getElementById('btn-share').addEventListener('click', () => {
+  const text = encodeURIComponent('わたしにぴったりの観葉植物は「' + (window.__currentPlantName||'') + '」でした🌿 #緑の居場所診断');
+  window.open('https://twitter.com/intent/tweet?text=' + text, '_blank');
+});
+
+document.getElementById('btn-retry').addEventListener('click', () => {
+  currentQ = 0;
+  answers.length = 0;
+  renderQuestion();
+  showScreen('screen-quiz');
+});
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  currentQ = 0;
+  answers.length = 0;
+  renderQuestion();
+  showScreen('screen-quiz');
+});
+
+/* ======================== Viewport height fix ======================== */
+function setVH() { document.documentElement.style.setProperty('--vh', window.innerHeight * 0.01 + 'px'); }
+setVH();
+window.addEventListener('resize', setVH);
+</script>
+</body>
+</html>
